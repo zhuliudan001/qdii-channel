@@ -352,6 +352,27 @@ def render_html(data, variant="heatmap"):
         sign = "−" if p < 0 else ""
         return f'{sign}{abs(p):.2f}<small class="pct">%</small>'
 
+    def spark_html(r):
+        """列表微型走势图（720px 以上显示）：场内/LOF 为近60日事后溢价，
+        场外为近30日净值；每只按自身区间归一化，只看形态不比绝对值。"""
+        hist = r.get("hist") or {}
+        v = hist.get("values") or []
+        if len(v) < 2:
+            return '<span class="spark"></span>'
+        lo, hi = min(v), max(v)
+        if hi == lo:
+            hi, lo = hi + 1, lo - 1
+        W, H, P = 96, 28, 3
+        pts = " ".join(
+            f"{1 + (W - 3) * i / (len(v) - 1):.0f},"
+            f"{P + (H - 2 * P) * (1 - (x - lo) / (hi - lo)):.0f}"
+            for i, x in enumerate(v))
+        ex = W - 2
+        ey = P + (H - 2 * P) * (1 - (v[-1] - lo) / (hi - lo))
+        return (f'<span class="spark" aria-hidden="true">'
+                f'<svg viewBox="0 0 {W} {H}"><polyline points="{pts}"/>'
+                f'<circle cx="{ex}" cy="{ey:.1f}" r="2.2"/></svg></span>')
+
     def summary_html(index):
         """指数事实摘要（仅热力版）：中位、最低、未暂停只数、上限最高。"""
         on = [r for r in rows if r["index"] == index
@@ -427,6 +448,7 @@ def render_html(data, variant="heatmap"):
                 f'<span class="cell c-price num">{fmt(r.get("price"), 3)}</span>'
                 f'<span class="cell c-nav num">{fmt(r.get("nav"), 4)}</span>'
                 f'<span class="cell c-amt num">{fmt(r.get("amount_yi"))}亿</span>'
+                f'{spark_html(r)}'
                 f'<span class="r2 num">{r["code"]} · 市价 {fmt(r.get("price"), 3)}'
                 f' · 净值 {fmt(r.get("nav"), 4)} · 成交 {fmt(r.get("amount_yi"))}亿</span>'
                 f'{"" if heat else scale_html("prem", p)}</a>')
@@ -468,6 +490,7 @@ def render_html(data, variant="heatmap"):
                 f'<span class="cell c-code num">{r["code"]}</span>'
                 f'<span class="cell c-nav num">{fmt(r.get("nav"), 4)}</span>'
                 f'<span class="cell c-fee num">{fee_s}</span>'
+                f'{spark_html(r)}'
                 f'<span class="r2 num">{meta}</span>'
                 f'{"" if heat else scale_html("lim", dot_val)}</a>')
         return out
@@ -482,7 +505,8 @@ def render_html(data, variant="heatmap"):
             f'<span>场内 · 付溢价</span>'
             f'<span class="col-lab">溢价率</span></div>'
             f'<div class="colheads on-heads"><span>名称</span><span>代码</span>'
-            f'<span>市价</span><span>净值</span><span>成交额</span>'
+            f'<span>市价</span><span>净值</span><span class="h-amt">成交额</span>'
+            f'<span class="h-spark">走势</span>'
             f'<span>溢价率</span><span></span></div>'
             f'{"" if heat else axis_html("prem")}</div>'
             f'<div class="rows rows-on">{on_rows(index)}</div></div>'
@@ -490,7 +514,8 @@ def render_html(data, variant="heatmap"):
             f'<span>场外 · 限额度</span>'
             f'<span class="col-lab">单日上限</span></div>'
             f'<div class="colheads off-heads"><span>名称</span><span>代码</span>'
-            f'<span>净值</span><span>申购费</span>'
+            f'<span>净值</span><span class="h-fee">申购费</span>'
+            f'<span class="h-spark">走势</span>'
             f'<span>单日上限</span><span></span></div>'
             f'{"" if heat else axis_html("lim")}</div>'
             f'<div class="rows rows-off">{off_rows(index)}</div></div>'
@@ -531,7 +556,13 @@ h2{font-size:18px;font-weight:600;margin:0}
   border-bottom:1px solid var(--border);font-size:15px;font-weight:500;
   color:var(--muted-fg)}
 .chan-top{display:flex;flex-wrap:wrap;align-items:baseline}
-.cell,.colheads{display:none}
+.cell,.colheads,.spark{display:none}
+.spark{color:var(--fg);line-height:0}
+.row.dim .spark{color:var(--muted-fg);opacity:.75}
+.spark svg{display:block;width:64px;height:auto}
+.spark polyline{fill:none;stroke:currentColor;stroke-width:1.4;
+  stroke-linejoin:round;stroke-linecap:round}
+.spark circle{fill:currentColor}
 .col-lab{margin-left:auto;padding-right:24px;font-size:13px;font-weight:400;
   letter-spacing:.08em}
 .row{display:block;padding:15px 0;color:inherit;text-decoration:none;
@@ -624,13 +655,15 @@ footer{color:var(--muted-fg);font-size:14px;margin-top:36px;line-height:1.8}
     font-weight:400;letter-spacing:.06em;color:var(--muted-fg)}
   .colheads span{text-align:right;white-space:nowrap}
   .colheads span:first-child,.colheads span:nth-child(2){text-align:left}
-  .on-heads{grid-template-columns:minmax(150px,1fr) 62px 68px 80px 72px 98px 14px}
-  .off-heads{grid-template-columns:minmax(180px,1fr) 62px 80px 72px 116px 14px}
+  .colheads .h-spark{text-align:center}
+  .on-heads{grid-template-columns:minmax(120px,1fr) 62px 68px 80px 72px 64px 98px 14px}
+  .off-heads{grid-template-columns:minmax(150px,1fr) 62px 80px 72px 64px 116px 14px}
   .row{display:grid;align-items:baseline;column-gap:10px;padding:14px 0}
-  .rows-on .row{grid-template-columns:minmax(150px,1fr) 62px 68px 80px 72px 98px 14px;
-    grid-template-areas:"nm code price nav amt big chev" "scale scale scale scale scale scale scale"}
-  .rows-off .row{grid-template-columns:minmax(180px,1fr) 62px 80px 72px 116px 14px;
-    grid-template-areas:"nm code nav fee big chev" "scale scale scale scale scale scale"}
+  .rows-on .row{grid-template-columns:minmax(120px,1fr) 62px 68px 80px 72px 64px 98px 14px;
+    grid-template-areas:"nm code price nav amt spark big chev" "scale scale scale scale scale scale scale scale"}
+  .rows-off .row{grid-template-columns:minmax(150px,1fr) 62px 80px 72px 64px 116px 14px;
+    grid-template-areas:"nm code nav fee spark big chev" "scale scale scale scale scale scale scale"}
+  .spark{display:block;grid-area:spark;align-self:center}
   .r1{display:contents}
   .nm{grid-area:nm}
   .big{grid-area:big;justify-self:end}
@@ -651,10 +684,15 @@ footer{color:var(--muted-fg);font-size:14px;margin-top:36px;line-height:1.8}
     align-items:start}
   .colheads,.row{column-gap:5px}
   .cell{font-size:14.5px}.big{font-size:18.5px}
-  .on-heads{grid-template-columns:minmax(84px,1fr) 58px 60px 72px 58px 92px 14px}
-  .off-heads{grid-template-columns:minmax(104px,1fr) 58px 72px 62px 104px 14px}
-  .rows-on .row{grid-template-columns:minmax(84px,1fr) 58px 60px 72px 58px 92px 14px}
-  .rows-off .row{grid-template-columns:minmax(104px,1fr) 58px 72px 62px 104px 14px}
+  /* 桌面两列空间紧：场内成交额、场外申购费让位给微型走势（平板与详情仍有） */
+  .c-amt,.h-amt,.c-fee,.h-fee{display:none}
+  .spark svg{width:72px}
+  .on-heads{grid-template-columns:minmax(72px,1fr) 58px 60px 72px 72px 92px 14px}
+  .off-heads{grid-template-columns:minmax(96px,1fr) 58px 72px 72px 104px 14px}
+  .rows-on .row{grid-template-columns:minmax(72px,1fr) 58px 60px 72px 72px 92px 14px;
+    grid-template-areas:"nm code price nav spark big chev" "scale scale scale scale scale scale scale"}
+  .rows-off .row{grid-template-columns:minmax(96px,1fr) 58px 72px 72px 104px 14px;
+    grid-template-areas:"nm code nav spark big chev" "scale scale scale scale scale scale"}
   .row{transition:background var(--motion) var(--ease)}
   .row:hover{background:var(--hover)}
   .back:hover,.src a:hover{color:var(--fg)}
@@ -668,10 +706,14 @@ footer{color:var(--muted-fg);font-size:14px;margin-top:36px;line-height:1.8}
   .channels{gap:48px}
   .colheads,.row{column-gap:10px}
   .cell{font-size:15px}.big{font-size:21.5px}
-  .on-heads{grid-template-columns:minmax(108px,1fr) 60px 62px 76px 64px 98px 14px}
-  .off-heads{grid-template-columns:minmax(138px,1fr) 60px 76px 64px 112px 14px}
-  .rows-on .row{grid-template-columns:minmax(108px,1fr) 60px 62px 76px 64px 98px 14px}
-  .rows-off .row{grid-template-columns:minmax(138px,1fr) 60px 76px 64px 112px 14px}
+  .c-fee{display:block}.h-fee{display:block}
+  .spark svg{width:88px}
+  .on-heads{grid-template-columns:minmax(96px,1fr) 60px 62px 76px 88px 98px 14px}
+  .off-heads{grid-template-columns:minmax(80px,1fr) 60px 76px 64px 88px 112px 14px}
+  .rows-on .row{grid-template-columns:minmax(96px,1fr) 60px 62px 76px 88px 98px 14px;
+    grid-template-areas:"nm code price nav spark big chev" "scale scale scale scale scale scale scale"}
+  .rows-off .row{grid-template-columns:minmax(80px,1fr) 60px 76px 64px 88px 112px 14px;
+    grid-template-areas:"nm code nav fee spark big chev" "scale scale scale scale scale scale scale"}
 }
 @media(hover:hover) and (min-width:720px){
   .row:hover{background:var(--hover)}
@@ -692,6 +734,8 @@ __SECTIONS__
 基金公司直销及其他代销渠道的限额可能不同；申购费为该渠道优惠后费率。<br>
 场外只列人民币 A 类份额；LOF 场内外均可交易，两张表都列。暂停申购的单日上限不显示。<br>
 __SCALE_NOTE__<br>
+列表「走势」微型图（720px 以上宽度显示）：场内及 LOF 为近 60 个交易日事后溢价，
+场外为近 30 个净值日净值；每只按自身区间归一化，只看形态，不比绝对值。<br>
 来源：新浪行情（市价/成交额）、东方财富（公布净值）、天天基金（交易状态/限额/费率）。
 本页只陈列公开数据，不构成投资建议，交易前以基金公司公告为准。
 </footer>
