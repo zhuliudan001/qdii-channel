@@ -423,6 +423,10 @@ def render_html(data, variant="heatmap"):
                 f'<a class="row" href="#/{r["code"]}">'
                 f'<span class="r1"><span class="nm">{r["name"]}</span>'
                 f'{big}<span class="chev">›</span></span>'
+                f'<span class="cell c-code num">{r["code"]}</span>'
+                f'<span class="cell c-price num">{fmt(r.get("price"), 3)}</span>'
+                f'<span class="cell c-nav num">{fmt(r.get("nav"), 4)}</span>'
+                f'<span class="cell c-amt num">{fmt(r.get("amount_yi"))}亿</span>'
                 f'<span class="r2 num">{r["code"]} · 市价 {fmt(r.get("price"), 3)}'
                 f' · 净值 {fmt(r.get("nav"), 4)} · 成交 {fmt(r.get("amount_yi"))}亿</span>'
                 f'{"" if heat else scale_html("prem", p)}</a>')
@@ -461,6 +465,9 @@ def render_html(data, variant="heatmap"):
                 f'<a class="{cls}" href="#/{r["code"]}">'
                 f'<span class="r1"><span class="nm">{r["name"]}</span>'
                 f'{big}<span class="chev">›</span></span>'
+                f'<span class="cell c-code num">{r["code"]}</span>'
+                f'<span class="cell c-nav num">{fmt(r.get("nav"), 4)}</span>'
+                f'<span class="cell c-fee num">{fee_s}</span>'
                 f'<span class="r2 num">{meta}</span>'
                 f'{"" if heat else scale_html("lim", dot_val)}</a>')
         return out
@@ -470,14 +477,24 @@ def render_html(data, variant="heatmap"):
         summary = summary_html(index) if heat else ""
         sections += (
             f'<section><h2>{index}</h2>{summary}'
-            f'<div class="chan"><span>场内 · 付溢价</span>'
-            f'<span class="col-lab">溢价率</span>'
+            f'<div class="channels">'
+            f'<div class="channel"><div class="chan"><div class="chan-top">'
+            f'<span>场内 · 付溢价</span>'
+            f'<span class="col-lab">溢价率</span></div>'
+            f'<div class="colheads on-heads"><span>名称</span><span>代码</span>'
+            f'<span>市价</span><span>净值</span><span>成交额</span>'
+            f'<span>溢价率</span><span></span></div>'
             f'{"" if heat else axis_html("prem")}</div>'
-            f'<div class="rows">{on_rows(index)}</div>'
-            f'<div class="chan"><span>场外 · 限额度</span>'
-            f'<span class="col-lab">单日上限</span>'
+            f'<div class="rows rows-on">{on_rows(index)}</div></div>'
+            f'<div class="channel"><div class="chan"><div class="chan-top">'
+            f'<span>场外 · 限额度</span>'
+            f'<span class="col-lab">单日上限</span></div>'
+            f'<div class="colheads off-heads"><span>名称</span><span>代码</span>'
+            f'<span>净值</span><span>申购费</span>'
+            f'<span>单日上限</span><span></span></div>'
             f'{"" if heat else axis_html("lim")}</div>'
-            f'<div class="rows">{off_rows(index)}</div></section>')
+            f'<div class="rows rows-off">{off_rows(index)}</div></div>'
+            f'</div></section>')
 
     embedded = json.dumps(
         {"generated_at": data["generated_at"], "rows": rows},
@@ -491,14 +508,14 @@ def render_html(data, variant="heatmap"):
 <title>QDII 通道比价</title>
 <style>
 :root{
-  --bg:#fff;--fg:#000;--muted-fg:#737373;--border:#e5e5e5;
+  --bg:#fff;--fg:#000;--muted-fg:#737373;--border:#e5e5e5;--hover:#fafafa;
   --motion:180ms;--ease:cubic-bezier(0.16,1,0.3,1);
   --font-sans:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
   --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"PingFang SC",monospace;
   color-scheme:light;
 }
 @media(prefers-color-scheme:dark){:root{
-  --bg:#000;--fg:#fff;--muted-fg:#a3a3a3;--border:#262626;
+  --bg:#000;--fg:#fff;--muted-fg:#a3a3a3;--border:#262626;--hover:#0d0d0d;
   color-scheme:dark;
 }}
 *{box-sizing:border-box}
@@ -512,7 +529,9 @@ section{margin-top:40px}
 h2{font-size:16px;font-weight:600;margin:0}
 .chan{position:sticky;top:0;z-index:2;padding:12px 0 8px;background:var(--bg);
   border-bottom:1px solid var(--border);font-size:13px;font-weight:500;
-  color:var(--muted-fg);display:flex;flex-wrap:wrap;align-items:baseline}
+  color:var(--muted-fg)}
+.chan-top{display:flex;flex-wrap:wrap;align-items:baseline}
+.cell,.colheads{display:none}
 .col-lab{margin-left:auto;padding-right:22px;font-size:11.5px;font-weight:400;
   letter-spacing:.08em}
 .row{display:block;padding:14px 0;color:inherit;text-decoration:none;
@@ -592,6 +611,70 @@ footer{color:var(--muted-fg);font-size:12px;margin-top:36px;line-height:1.8}
   body{font-size:13.5px}main{padding:24px 16px 36px}
   .row{padding:13px 0}.big{font-size:18px}
   .hero-num{font-size:38px}
+}
+
+/* 自适应：<720 移动单列（上）；720–1023 平板单列多字段；
+   ≥1024 桌面同指数场内/场外并排两列，详情两栏。 */
+@media(min-width:720px){
+  main{max-width:920px;padding:40px 32px 52px}
+  h1{font-size:23px}h2{font-size:18px}
+  section{margin-top:48px}
+  .col-lab{display:none}
+  .colheads{display:grid;gap:10px;margin-top:10px;font-size:11.5px;
+    font-weight:400;letter-spacing:.06em;color:var(--muted-fg)}
+  .colheads span{text-align:right;white-space:nowrap}
+  .colheads span:first-child,.colheads span:nth-child(2){text-align:left}
+  .on-heads{grid-template-columns:minmax(150px,1fr) 62px 68px 80px 72px 98px 14px}
+  .off-heads{grid-template-columns:minmax(180px,1fr) 62px 80px 72px 116px 14px}
+  .row{display:grid;align-items:baseline;column-gap:10px;padding:13px 0}
+  .rows-on .row{grid-template-columns:minmax(150px,1fr) 62px 68px 80px 72px 98px 14px;
+    grid-template-areas:"nm code price nav amt big chev" "scale scale scale scale scale scale scale"}
+  .rows-off .row{grid-template-columns:minmax(180px,1fr) 62px 80px 72px 116px 14px;
+    grid-template-areas:"nm code nav fee big chev" "scale scale scale scale scale scale"}
+  .r1{display:contents}
+  .nm{grid-area:nm}
+  .big{grid-area:big;justify-self:end}
+  .chev{grid-area:chev;justify-self:end}
+  .cell{display:block;color:var(--muted-fg);font-size:13px;white-space:nowrap;
+    text-align:right}
+  .c-code{grid-area:code;text-align:left}
+  .c-price{grid-area:price}.c-nav{grid-area:nav}
+  .c-amt{grid-area:amt}.c-fee{grid-area:fee}
+  .r2{display:none}
+  .scale{grid-area:scale}
+  .hero{margin-top:36px}
+  .chart{padding-top:20px}
+}
+@media(min-width:1024px){
+  main{max-width:1240px;padding:48px 28px 60px}
+  .channels{display:grid;grid-template-columns:1fr 1fr;gap:32px;
+    align-items:start}
+  .colheads,.row{column-gap:6px}
+  .cell{font-size:12.5px}.big{font-size:16.5px}
+  .on-heads{grid-template-columns:minmax(96px,1fr) 54px 56px 68px 54px 86px 12px}
+  .off-heads{grid-template-columns:minmax(120px,1fr) 54px 68px 58px 98px 12px}
+  .rows-on .row{grid-template-columns:minmax(96px,1fr) 54px 56px 68px 54px 86px 12px}
+  .rows-off .row{grid-template-columns:minmax(120px,1fr) 54px 68px 58px 98px 12px}
+  .row{transition:background var(--motion) var(--ease)}
+  .row:hover{background:var(--hover)}
+  .back:hover,.src a:hover{color:var(--fg)}
+  .detail-grid{display:grid;grid-template-columns:400px minmax(0,1fr);
+    gap:56px;align-items:start}
+  .d-right .chart{border-top:none;margin-top:28px;padding-top:0}
+  .hero-num{font-size:48px}
+}
+@media(min-width:1260px){
+  main{padding-left:40px;padding-right:40px}
+  .channels{gap:48px}
+  .colheads,.row{column-gap:10px}
+  .cell{font-size:13px}.big{font-size:19px}
+  .on-heads{grid-template-columns:minmax(118px,1fr) 58px 62px 74px 64px 92px 14px}
+  .off-heads{grid-template-columns:minmax(150px,1fr) 58px 74px 64px 108px 14px}
+  .rows-on .row{grid-template-columns:minmax(118px,1fr) 58px 62px 74px 64px 92px 14px}
+  .rows-off .row{grid-template-columns:minmax(150px,1fr) 58px 74px 64px 108px 14px}
+}
+@media(hover:hover) and (min-width:720px){
+  .row:hover{background:var(--hover)}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:0.01ms!important;
@@ -718,6 +801,7 @@ function detail(r){
   h+='<h1>'+esc(r.name)+'</h1>';
   h+='<div class="sub num">'+r.code+' · 跟踪'+esc(r.index)+' · '+ch+
      (r.scale_yi!=null?' · 规模 '+f(r.scale_yi)+' 亿元（'+esc(r.scale_date)+'）':'')+'</div>';
+  var left='',right='';
   if(r.channel!=='场外'&&r.premium_pct!=null){
     var peers=ROWS.filter(function(x){return x.index===r.index&&
       x.channel!=='场外'&&x.premium_pct!=null});
@@ -725,7 +809,7 @@ function detail(r){
     var heroNum=sf(r.premium_pct)+'<small class="pct">%</small>';
     if(VARIANT==='heatmap')
       heroNum='<span class="chip hero-chip hp'+heatPremBand(r.premium_pct)+'">'+heroNum+'</span>';
-    h+='<div class="hero"><div class="hero-num">'+heroNum+'</div>'+
+    left+='<div class="hero"><div class="hero-num">'+heroNum+'</div>'+
        '<div class="hero-lab"><span class="hero-tag">溢价率</span>市价 '+f(r.price,3)+' ÷ 净值 '+f(r.nav,4)+
        '（'+esc(r.nav_date)+' 净值）− 1</div>'+
        (VARIANT==='heatmap'?'':scaleHtml('prem',r.premium_pct,med))+'</div>';
@@ -735,7 +819,7 @@ function detail(r){
     var dotVal=(paused(r)||!r.daily_limit_yuan)?null:r.daily_limit_yuan;
     if(VARIANT==='heatmap'&&dotVal!=null)
       big='<span class="chip hero-chip hl'+heatLimBand(dotVal)+'">'+big+'</span>';
-    h+='<div class="hero"><div class="hero-num">'+big+'</div>'+
+    left+='<div class="hero"><div class="hero-num">'+big+'</div>'+
        '<div class="hero-lab"><span class="hero-tag">单日上限</span>天天基金渠道</div>'+
        (VARIANT==='heatmap'?'':scaleHtml('lim',dotVal,null))+'</div>';
   }
@@ -760,27 +844,29 @@ function detail(r){
     if(r.channel==='场外')
       items.push(['最新公布净值',f(r.nav,4)+' 元 <small>'+esc(r.nav_date)+' 净值</small>']);
   }
-  h+='<dl class="dl">'+items.map(function(it){
+  left+='<dl class="dl">'+items.map(function(it){
     return '<div><dt>'+it[0]+'</dt><dd>'+it[1]+'</dd></div>'}).join('')+'</dl>';
   var pos=rankSentences(r);
-  if(pos)h+='<p class="pos">'+pos+'</p>';
+  if(pos)left+='<p class="pos">'+pos+'</p>';
   if(r.hist&&r.hist.values.length>1){
-    h+=chart(r.hist);
+    right+=chart(r.hist);
     if(r.hist.kind==='premium'&&r.premium_pct!=null){
       var v=r.hist.values;
       var below=v.filter(function(x){return x<=r.premium_pct}).length;
       var pct=Math.round(below/v.length*100);
-      h+='<p class="pos">当前溢价率 '+sf(r.premium_pct)+'%，高于近 '+v.length+
+      right+='<p class="pos">当前溢价率 '+sf(r.premium_pct)+'%，高于近 '+v.length+
          ' 个交易日事后溢价中的约 '+pct+'%。事后溢价 = 当日收盘价 ÷ 当日净值 − 1，'+
          '净值是事后公布的，不是当时盘中能看到的溢价；当前溢价用最新市价对最新公布净值，'+
          '两者时点口径不同，分位只作位置参考。</p>';
     }
   }else{
-    h+='<p class="pos">历史序列暂缺。</p>';
+    right+='<p class="pos">历史序列暂缺。</p>';
   }
-  h+='<p class="src">来源：<a href="https://fund.eastmoney.com/'+r.code+
+  right+='<p class="src">来源：<a href="https://fund.eastmoney.com/'+r.code+
      '.html" target="_blank" rel="noopener">天天基金该基金页</a>'+
      ' · 市价与历史收盘价来自新浪行情，净值来自东方财富公布净值。</p>';
+  h+='<div class="detail-grid"><div class="d-left">'+left+'</div>'+
+     '<div class="d-right">'+right+'</div></div>';
   h+='<footer>__DETAIL_SCALE_NOTE__'+
      '单日上限与申购费是天天基金渠道口径，基金公司直销及其他代销渠道可能不同。'+
      '本页只陈列公开数据，不构成投资建议，交易前以基金公司公告为准。生成于 '+DATA.generated_at+'。</footer>';
